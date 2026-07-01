@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Antoine Rospars — Portfolio Minecraft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --mc-dark:#1d1d21;
+    --mc-panel:#c6c6c6;
+    --mc-panel-dark:#555555;
+    --mc-panel-light:#ffffff;
+    --mc-green:#54c754;
+    --mc-yellow:#ffff55;
+    --mc-text:#3f3f3f;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;}
+  body{font-family:'Press Start 2P', monospace;}
+  #scene{position:fixed;inset:0;display:block;}
+
+  /* ---------- HUD titre ---------- */
+  #title{
+    position:fixed;top:24px;left:50%;transform:translateX(-50%);
+    text-align:center;color:#fff;z-index:10;pointer-events:none;
+    text-shadow:3px 3px 0 rgba(0,0,0,.55);
+  }
+  #title h1{font-size:clamp(14px,3vw,26px);letter-spacing:1px;}
+  #title p{font-size:clamp(7px,1.4vw,11px);margin-top:12px;color:var(--mc-yellow);}
+  #hint{
+    position:fixed;bottom:96px;left:50%;transform:translateX(-50%);
+    color:#fff;font-size:clamp(7px,1.2vw,10px);z-index:10;pointer-events:none;
+    text-shadow:2px 2px 0 rgba(0,0,0,.6);opacity:.9;
+    animation:bob 2s ease-in-out infinite;
+  }
+  @keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-6px)}}
+
+  /* ---------- Tooltip survol ---------- */
+  #tooltip{
+    position:fixed;z-index:20;pointer-events:none;display:none;
+    background:rgba(16,0,16,.94);border:2px solid #25015a;
+    box-shadow:inset 0 0 0 2px #2d0a63;
+    color:#fff;font-size:10px;padding:10px 12px;white-space:nowrap;
+  }
+  #tooltip small{display:block;margin-top:6px;color:#a8a8a8;font-size:8px;}
+
+  /* ---------- Hotbar ---------- */
+  #hotbar{
+    position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
+    display:flex;gap:0;z-index:10;
+    background:rgba(0,0,0,.35);padding:3px;border:2px solid rgba(0,0,0,.6);
+  }
+  .slot{
+    width:56px;height:56px;border:2px solid;position:relative;cursor:pointer;
+    border-color:#373737 #ffffff #ffffff #373737;
+    background:#8b8b8b;display:flex;align-items:center;justify-content:center;
+    transition:transform .08s;
+  }
+  .slot:hover{transform:translateY(-4px);}
+  .slot.active{outline:3px solid #fff;outline-offset:-1px;z-index:1;}
+  .slot .cube{width:30px;height:30px;image-rendering:pixelated;}
+  .slot .label{
+    position:absolute;bottom:100%;margin-bottom:10px;left:50%;transform:translateX(-50%);
+    background:rgba(16,0,16,.94);border:2px solid #25015a;color:#fff;
+    font-size:8px;padding:6px 8px;white-space:nowrap;display:none;
+  }
+  .slot:hover .label{display:block;}
+
+  /* ---------- Panneau (GUI Minecraft) ---------- */
+  #overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;
+    display:none;align-items:center;justify-content:center;padding:16px;
+  }
+  #overlay.open{display:flex;}
+  #panel{
+    background:var(--mc-panel);
+    border:3px solid;border-color:var(--mc-panel-light) var(--mc-panel-dark) var(--mc-panel-dark) var(--mc-panel-light);
+    box-shadow:0 0 0 3px #000, 8px 8px 0 rgba(0,0,0,.4);
+    width:min(680px,100%);max-height:86vh;overflow-y:auto;
+    padding:22px;color:var(--mc-text);
+  }
+  #panel h2{font-size:14px;color:#404040;margin-bottom:4px;}
+  #panel .sub{font-size:8px;color:#707070;margin-bottom:18px;}
+  #panel::-webkit-scrollbar{width:12px;}
+  #panel::-webkit-scrollbar-thumb{background:#8b8b8b;border:2px solid var(--mc-panel);}
+  .card{
+    background:#8b8b8b;border:2px solid;
+    border-color:#373737 #fff #fff #373737;
+    padding:14px;margin-bottom:12px;
+  }
+  .card h3{font-size:10px;color:#fff;text-shadow:2px 2px 0 #3f3f3f;margin-bottom:8px;}
+  .card p,.card li{font-size:9px;line-height:1.9;color:#e8e8e8;}
+  .card ul{list-style:none;}
+  .card li::before{content:"▸ ";color:var(--mc-yellow);}
+  .card a{color:#7ecbff;text-decoration:none;}
+  .card a:hover{text-decoration:underline;}
+  .tagrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .tag{
+    font-size:7px;color:#1d1d21;background:var(--mc-green);
+    border:2px solid;border-color:#8dff8d #1f6b1f #1f6b1f #8dff8d;
+    padding:4px 6px;
+  }
+  .xpbar{height:10px;background:#3a3a3a;border:2px solid #1d1d21;margin-top:6px;position:relative;}
+  .xpbar>i{position:absolute;inset:0;background:linear-gradient(#98ff5e,#54c754);transform-origin:left;}
+  .xplabel{display:flex;justify-content:space-between;font-size:8px;color:#e8e8e8;margin-top:12px;}
+  #closeBtn{
+    display:block;margin:18px auto 0;cursor:pointer;
+    font-family:inherit;font-size:10px;color:#3f3f3f;
+    background:var(--mc-panel);padding:10px 26px;
+    border:3px solid;border-color:var(--mc-panel-light) var(--mc-panel-dark) var(--mc-panel-dark) var(--mc-panel-light);
+    box-shadow:0 0 0 2px #000;
+  }
+  #closeBtn:hover{background:#d8d8d8;}
+
+  @media (prefers-reduced-motion: reduce){
+    #hint{animation:none;}
+    .slot:hover{transform:none;}
+  }
+  @media (max-width:520px){
+    .slot{width:46px;height:46px;}
+    .slot .cube{width:24px;height:24px;}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="title">
+  <h1>ANTOINE ROSPARS</h1>
+  <p>Software Engineer &nbsp;·&nbsp; Go / TypeScript / MCP &nbsp;·&nbsp; P4ST4S</p>
+</div>
+<div id="hint">Clique sur les blocs de l'île pour explorer · Glisse pour tourner · Molette pour zoomer</div>
+<div id="tooltip"></div>
+
+<div id="hotbar"></div>
+
+<div id="overlay">
+  <div id="panel">
+    <h2 id="panelTitle"></h2>
+    <div class="sub" id="panelSub"></div>
+    <div id="panelBody"></div>
+    <button id="closeBtn">Fermer [Échap]</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =====================================================
+   PORTFOLIO MINECRAFT — Antoine Rospars (P4ST4S)
+   Île flottante voxel · Three.js r128 · textures procédurales
+   ===================================================== */
+
+// ---------- Contenu ----------
+const SECTIONS = {
+  about: {
+    title: "À propos",
+    sub: "Panneau · niveau spawn",
+    icon: { top:"#7ec850", side:"#8a5a3b" },
+    html: `
+      <div class="card">
+        <h3>Antoine "Pastas" Rospars</h3>
+        <p>Software Engineer chez <b>Datakeen</b> (startup IA KYC/KYB, Paris) et étudiant MSc à <b>EPITECH</b> (diplôme mars 2027).</p>
+        <p>J'aime construire des outils pour développeurs : SDK mobiles, serveurs MCP, gouvernance d'agents IA. Le tout en open source autant que possible.</p>
+        <div class="tagrow">
+          <span class="tag">Paris / Marne-la-Vallée</span>
+          <span class="tag">Open Source</span>
+          <span class="tag">Agentic AI</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Ce que je fais en ce moment</h3>
+        <ul>
+          <li>SDK Flutter NFC (bridges Kotlin/Swift) — lecture eMRTD / ICAO 9303</li>
+          <li>Écosystème MCP : audit, tracing, gRPC, migration de spec</li>
+          <li>Gouvernance des workflows d'agents IA en production</li>
+        </ul>
+      </div>`
+  },
+  projects: {
+    title: "Projets",
+    sub: "Table de craft · recettes open source",
+    icon: { top:"#a97d4b", side:"#7b5a35" },
+    html: `
+      <div class="card">
+        <h3>mcp-a11y</h3>
+        <p>Serveur MCP TypeScript pour la remédiation d'accessibilité web : pipeline audit → fix → PR. "Le USB-C de l'accessibilité". Projet solo pour le FutureAI Global Hackathon 2026.</p>
+        <div class="tagrow"><span class="tag">TypeScript</span><span class="tag">MCP</span><span class="tag">a11y</span></div>
+      </div>
+      <div class="card">
+        <h3>mcp-audit</h3>
+        <p>Audit et sécurité pour serveurs MCP : signature HMAC, mTLS, OpenTelemetry, Prometheus, moteur de policies. Référencé dans awesome-mcp-servers.</p>
+        <div class="tagrow"><span class="tag">Go</span><span class="tag">Sécurité</span><span class="tag">OTel</span></div>
+      </div>
+      <div class="card">
+        <h3>mcp-trace · mcp-grpc · mcp-migrate</h3>
+        <p>Observabilité self-hosted avec replay, bridge stdio→gRPC (TLS/mTLS), et analyse de compatibilité pour la spec MCP 2026.</p>
+        <div class="tagrow"><span class="tag">Go</span><span class="tag">gRPC</span><span class="tag">DevTools</span></div>
+      </div>
+      <div class="card">
+        <h3>AutoScanlate-AI</h3>
+        <p>Pipeline de traduction automatique de mangas (Go + Python). 31+ étoiles sur GitHub.</p>
+        <div class="tagrow"><span class="tag">Go</span><span class="tag">Python</span><span class="tag">OCR/ML</span></div>
+      </div>`
+  },
+  skills: {
+    title: "Compétences",
+    sub: "Bibliothèque · enchantements débloqués",
+    icon: { top:"#a97d4b", side:"#6b4a2b" },
+    html: `
+      <div class="card">
+        <h3>Langages & runtime</h3>
+        <div class="xplabel"><span>Go</span><span>Lvl 30</span></div>
+        <div class="xpbar"><i style="transform:scaleX(.92)"></i></div>
+        <div class="xplabel"><span>TypeScript</span><span>Lvl 30</span></div>
+        <div class="xpbar"><i style="transform:scaleX(.9)"></i></div>
+        <div class="xplabel"><span>Kotlin / Swift</span><span>Lvl 24</span></div>
+        <div class="xpbar"><i style="transform:scaleX(.78)"></i></div>
+        <div class="xplabel"><span>Flutter / Dart</span><span>Lvl 22</span></div>
+        <div class="xpbar"><i style="transform:scaleX(.72)"></i></div>
+      </div>
+      <div class="card">
+        <h3>Domaines</h3>
+        <ul>
+          <li>Protocole MCP, tooling d'agents IA, gouvernance</li>
+          <li>NFC / eMRTD / ICAO Doc 9303, SDK mobiles natifs</li>
+          <li>Fullstack React / NestJS, gRPC, observabilité</li>
+          <li>Cybersécurité & pentest (recon autorisée, rapports)</li>
+        </ul>
+      </div>`
+  },
+  xp: {
+    title: "Expérience",
+    sub: "Portail · dimensions visitées",
+    icon: { top:"#3b2a52", side:"#20143a" },
+    html: `
+      <div class="card">
+        <h3>Datakeen — Software Engineer (CDI)</h3>
+        <p>Depuis octobre 2024 (stage → CDD → CDI). Startup IA KYC/KYB, La Défense.</p>
+        <ul>
+          <li>Owner du SDK Flutter NFC (bridges natifs Kotlin/Swift), livré au premier client avec 100% de taux de succès</li>
+          <li>Lead de la gouvernance agentic AI : revues techniques obligatoires en entrée/sortie des workflows d'agents</li>
+          <li>Fullstack KYC/KYB (TypeScript, React, NestJS)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Formation</h3>
+        <ul>
+          <li>EPITECH — MSc, diplôme prévu mars 2027</li>
+          <li>École 89 — avant EPITECH</li>
+          <li>Erasmus — un an à Stuttgart</li>
+        </ul>
+      </div>`
+  },
+  contact: {
+    title: "Contact",
+    sub: "Coffre · loot à récupérer",
+    icon: { top:"#b8873b", side:"#8a5a24" },
+    html: `
+      <div class="card">
+        <h3>Me trouver</h3>
+        <ul>
+          <li>GitHub : <a href="https://github.com/P4ST4S" target="_blank" rel="noopener">github.com/P4ST4S</a></li>
+          <li>Portfolio : <a href="https://antoinerospars.dev" target="_blank" rel="noopener">antoinerospars.dev</a></li>
+          <li>LinkedIn : Antoine Rospars</li>
+        </ul>
+        <p style="margin-top:12px">Ouvert aux discussions autour des devtools, de l'écosystème MCP et de l'IA agentique.</p>
+        <div class="tagrow">
+          <span class="tag">Open to talk</span>
+          <span class="tag">GitHub-first</span>
+        </div>
+      </div>`
+  }
+};
+
+// ---------- Textures procédurales (16x16, pixelisées) ----------
+function makeTex(base, variants, painter){
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d');
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+    g.fillStyle = Math.random()<0.55 ? base : variants[(Math.random()*variants.length)|0];
+    g.fillRect(x,y,1,1);
+  }
+  if(painter) painter(g);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  return t;
+}
+const TEX = {
+  grassTop: makeTex('#6fbf44', ['#7ec850','#5ea838','#84d158']),
+  grassSide: makeTex('#8a5a3b', ['#7a4e32','#96684a'], g=>{
+    g.fillStyle='#6fbf44';
+    for(let x=0;x<16;x++){ const h = 3+((Math.random()*3)|0); g.fillRect(x,0,1,h); }
+  }),
+  dirt:  makeTex('#8a5a3b', ['#7a4e32','#96684a','#6e4227']),
+  stone: makeTex('#8f8f8f', ['#7d7d7d','#9c9c9c','#858585']),
+  log:   makeTex('#6b4a2b', ['#5d3f24','#755233'], g=>{
+    g.fillStyle='#4e3620'; g.fillRect(0,0,1,16); g.fillRect(8,0,1,16);
+  }),
+  logTop: makeTex('#a97d4b', ['#9a7040'], g=>{
+    g.strokeStyle='#6b4a2b'; g.strokeRect(2.5,2.5,11,11); g.strokeRect(5.5,5.5,5,5);
+  }),
+  leaves: makeTex('#3e8b2f', ['#347a26','#4a9c39','#2e6e20']),
+  planks: makeTex('#a97d4b', ['#9a7040','#b58a56'], g=>{
+    g.fillStyle='#6b4a2b'; g.fillRect(0,3,16,1); g.fillRect(0,7,16,1); g.fillRect(0,11,16,1);
+  }),
+  craftTop: makeTex('#a97d4b', ['#9a7040'], g=>{
+    g.strokeStyle='#4e3620'; g.strokeRect(1.5,1.5,13,13);
+    g.beginPath(); g.moveTo(6,2); g.lineTo(6,14); g.moveTo(10,2); g.lineTo(10,14);
+    g.moveTo(2,6); g.lineTo(14,6); g.moveTo(2,10); g.lineTo(14,10); g.stroke();
+  }),
+  bookshelf: makeTex('#a97d4b', ['#9a7040'], g=>{
+    const cols=['#b03030','#3050b0','#30a050','#c0a020','#8040a0','#c06020'];
+    for(let row of [1,9]){
+      for(let i=0;i<6;i++){ g.fillStyle=cols[(Math.random()*cols.length)|0]; g.fillRect(2+i*2,row,2,6); }
+    }
+  }),
+  chest: makeTex('#b8873b', ['#a87830','#c69445'], g=>{
+    g.fillStyle='#6b4a2b'; g.fillRect(0,0,16,1); g.fillRect(0,15,16,1); g.fillRect(0,7,16,2);
+    g.fillStyle='#4a4a4a'; g.fillRect(7,6,2,4);
+  }),
+  obsidian: makeTex('#20143a', ['#171028','#2b1d4d','#120b1e']),
+  portal:  makeTex('#7a3fd4', ['#8d55e6','#5f2bb0','#a06ef0']),
+  sign:    makeTex('#a97d4b', ['#9a7040'], g=>{
+    g.fillStyle='#4e3620';
+    g.fillRect(2,4,8,1); g.fillRect(2,7,11,1); g.fillRect(2,10,6,1);
+  }),
+};
+function mat(t){ return new THREE.MeshLambertMaterial({map:t}); }
+const MAT = {
+  grass:[mat(TEX.grassSide),mat(TEX.grassSide),mat(TEX.grassTop),mat(TEX.dirt),mat(TEX.grassSide),mat(TEX.grassSide)],
+  dirt:mat(TEX.dirt), stone:mat(TEX.stone),
+  log:[mat(TEX.log),mat(TEX.log),mat(TEX.logTop),mat(TEX.logTop),mat(TEX.log),mat(TEX.log)],
+  leaves:new THREE.MeshLambertMaterial({map:TEX.leaves}),
+  planks:mat(TEX.planks),
+  craft:[mat(TEX.planks),mat(TEX.planks),mat(TEX.craftTop),mat(TEX.planks),mat(TEX.planks),mat(TEX.planks)],
+  bookshelf:[mat(TEX.bookshelf),mat(TEX.bookshelf),mat(TEX.planks),mat(TEX.planks),mat(TEX.bookshelf),mat(TEX.bookshelf)],
+  chest:mat(TEX.chest),
+  obsidian:mat(TEX.obsidian),
+  portal:new THREE.MeshBasicMaterial({map:TEX.portal,transparent:true,opacity:.85}),
+  sign:mat(TEX.sign),
+  cloud:new THREE.MeshLambertMaterial({color:0xffffff}),
+};
+
+// ---------- Scène ----------
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fd3ff);
+scene.fog = new THREE.Fog(0x8fd3ff, 40, 120);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, .1, 300);
+
+// Lumières
+scene.add(new THREE.AmbientLight(0xffffff, .55));
+const sun = new THREE.DirectionalLight(0xfff2cc, .9);
+sun.position.set(18, 30, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-30; sun.shadow.camera.right=30;
+sun.shadow.camera.top=30; sun.shadow.camera.bottom=-30;
+scene.add(sun);
+
+// Soleil carré (Minecraft-style)
+const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(8,8),
+  new THREE.MeshBasicMaterial({color:0xfff7ae, fog:false}));
+sunMesh.position.set(60,55,-70); sunMesh.lookAt(0,0,0);
+scene.add(sunMesh);
+
+// ---------- Île flottante ----------
+const boxGeo = new THREE.BoxGeometry(1,1,1);
+const island = new THREE.Group();
+scene.add(island);
+
+function addBlock(m, x,y,z, opts={}){
+  const b = new THREE.Mesh(boxGeo, m);
+  b.position.set(x,y,z);
+  b.castShadow = opts.cast !== false;
+  b.receiveShadow = true;
+  if(opts.scale) b.scale.setScalar(opts.scale);
+  (opts.parent||island).add(b);
+  return b;
+}
+
+// Sol : disque irrégulier de rayon ~7, grass au-dessus, dirt puis stone en pointe
+const R = 7;
+const heightAt = {};
+for(let x=-R; x<=R; x++){
+  for(let z=-R; z<=R; z++){
+    const d = Math.sqrt(x*x+z*z) + (Math.random()*.9-.45);
+    if(d > R) continue;
+    addBlock(MAT.grass, x, 0, z);
+    const depth = Math.max(1, Math.round((R - d) * 0.9 + Math.random()*1.5));
+    for(let y=1; y<=depth; y++){
+      addBlock(y<=2 ? MAT.dirt : MAT.stone, x, -y, z, {cast:false});
+    }
+    heightAt[x+','+z] = 0;
+  }
+}
+
+// Arbres
+function tree(x,z){
+  const h = 3 + (Math.random()*2|0);
+  for(let y=1;y<=h;y++) addBlock(MAT.log, x, y, z);
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=0;dy<2;dy++){
+    if(Math.abs(dx)===2 && Math.abs(dz)===2 && Math.random()<.5) continue;
+    addBlock(MAT.leaves, x+dx, h+dy, z+dz);
+  }
+  addBlock(MAT.leaves, x, h+2, z);
+  addBlock(MAT.leaves, x+1, h+2, z);
+  addBlock(MAT.leaves, x-1, h+2, z);
+  addBlock(MAT.leaves, x, h+2, z+1);
+  addBlock(MAT.leaves, x, h+2, z-1);
+}
+tree(-4, -4);
+tree(4, 3);
+
+// ---------- Stations interactives ----------
+const interactives = [];
+function tagInteractive(mesh, key){
+  mesh.userData.section = key;
+  interactives.push(mesh);
+}
+function station(key, builder){
+  const g = new THREE.Group();
+  island.add(g);
+  builder(g);
+  g.traverse(o=>{ if(o.isMesh) tagInteractive(o, key); });
+  return g;
+}
+
+// Panneau "À propos" (spawn)
+station('about', g=>{
+  const post = addBlock(MAT.log, 0,1,5.2, {parent:g, scale:.999});
+  post.scale.set(.18,1,.18);
+  const board = addBlock(MAT.sign, 0,1.55,5.2, {parent:g});
+  board.scale.set(1.15,.75,.14);
+});
+
+// Table de craft "Projets"
+station('projects', g=>{
+  addBlock(MAT.craft, -3.5, 1, 1.5, {parent:g});
+});
+
+// Bibliothèques "Compétences"
+station('skills', g=>{
+  addBlock(MAT.bookshelf, 3.5, 1, -1.5, {parent:g});
+  addBlock(MAT.bookshelf, 3.5, 2, -1.5, {parent:g});
+  addBlock(MAT.bookshelf, 4.5, 1, -1.5, {parent:g});
+});
+
+// Portail du Nether "Expérience"
+let portalMesh;
+station('xp', g=>{
+  for(let y=1;y<=4;y++){ addBlock(MAT.obsidian,-1.5,y,-4.5,{parent:g}); addBlock(MAT.obsidian,1.5,y,-4.5,{parent:g}); }
+  for(let x=-1.5;x<=1.5;x++){ addBlock(MAT.obsidian,x,1,-4.5,{parent:g}); addBlock(MAT.obsidian,x,4,-4.5,{parent:g}); }
+  portalMesh = new THREE.Mesh(new THREE.BoxGeometry(2,2,.2), MAT.portal);
+  portalMesh.position.set(0,2.5,-4.5);
+  g.add(portalMesh);
+});
+
+// Coffre "Contact"
+station('contact', g=>{
+  const c = addBlock(MAT.chest, -1.5, .93, 3.5, {parent:g});
+  c.scale.set(.9,.86,.9);
+});
+
+// ---------- Nuages ----------
+const clouds = [];
+for(let i=0;i<9;i++){
+  const cl = new THREE.Group();
+  const w = 3+(Math.random()*4|0);
+  for(let j=0;j<w;j++)
+    for(let k=0;k<2+(Math.random()*2|0);k++){
+      const b = new THREE.Mesh(boxGeo, MAT.cloud);
+      b.position.set(j*2, 0, k*2);
+      b.scale.set(2,.8,2);
+      cl.add(b);
+    }
+  cl.position.set((Math.random()-.5)*120, 18+Math.random()*10, (Math.random()-.5)*120);
+  cl.userData.v = .01+Math.random()*.02;
+  scene.add(cl);
+  clouds.push(cl);
+}
+
+// Particules flottantes sous l'île
+const floaters = [];
+for(let i=0;i<10;i++){
+  const b = new THREE.Mesh(boxGeo, Math.random()<.5?MAT.dirt:MAT.stone);
+  b.scale.setScalar(.25+Math.random()*.3);
+  b.position.set((Math.random()-.5)*14, -6-Math.random()*6, (Math.random()-.5)*14);
+  b.userData = {y0:b.position.y, ph:Math.random()*Math.PI*2, rs:(Math.random()-.5)*.01};
+  scene.add(b); floaters.push(b);
+}
+
+// ---------- Caméra orbitale maison ----------
+const target = new THREE.Vector3(0, 2, 0);
+let theta = Math.PI*0.22, phi = Math.PI*0.36, dist = 20;
+let idle = 0;
+function updateCam(){
+  phi = Math.max(.15, Math.min(Math.PI*.48, phi));
+  dist = Math.max(9, Math.min(45, dist));
+  camera.position.set(
+    target.x + dist*Math.sin(phi)*Math.sin(theta),
+    target.y + dist*Math.cos(phi),
+    target.z + dist*Math.sin(phi)*Math.cos(theta)
+  );
+  camera.lookAt(target);
+}
+let dragging=false, px=0, py=0, moved=0;
+canvas.addEventListener('pointerdown', e=>{ dragging=true; moved=0; px=e.clientX; py=e.clientY; });
+addEventListener('pointerup', ()=>dragging=false);
+addEventListener('pointermove', e=>{
+  mouse.x = (e.clientX/innerWidth)*2-1;
+  mouse.y = -(e.clientY/innerHeight)*2+1;
+  tooltip.style.left = (e.clientX+16)+'px';
+  tooltip.style.top = (e.clientY+16)+'px';
+  if(!dragging) return;
+  const dx=e.clientX-px, dy=e.clientY-py;
+  moved += Math.abs(dx)+Math.abs(dy);
+  theta -= dx*.006; phi -= dy*.006;
+  px=e.clientX; py=e.clientY; idle=0;
+});
+canvas.addEventListener('wheel', e=>{ e.preventDefault(); dist += e.deltaY*.02; idle=0; }, {passive:false});
+// pinch mobile
+let pinch0=0;
+canvas.addEventListener('touchmove', e=>{
+  if(e.touches.length===2){
+    const d = Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+    if(pinch0) dist -= (d-pinch0)*.05;
+    pinch0=d; idle=0;
+  }
+},{passive:true});
+canvas.addEventListener('touchend', ()=>pinch0=0);
+
+// ---------- Raycast : survol + clic ----------
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2(-2,-2);
+const tooltip = document.getElementById('tooltip');
+const highlight = new THREE.Mesh(
+  new THREE.BoxGeometry(1.06,1.06,1.06),
+  new THREE.MeshBasicMaterial({color:0xffffff, wireframe:true, transparent:true, opacity:.9})
+);
+highlight.visible=false; scene.add(highlight);
+let hovered=null;
+
+function pick(){
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(interactives);
+  if(hits.length){
+    const m = hits[0].object;
+    hovered = m.userData.section;
+    const wp = new THREE.Vector3(); m.getWorldPosition(wp);
+    highlight.position.copy(wp);
+    highlight.scale.copy(m.scale);
+    highlight.visible = true;
+    const s = SECTIONS[hovered];
+    tooltip.innerHTML = `${s.title}<small>Clic pour ouvrir</small>`;
+    tooltip.style.display='block';
+    document.body.style.cursor='pointer';
+  } else {
+    hovered=null; highlight.visible=false;
+    tooltip.style.display='none';
+    document.body.style.cursor='';
+  }
+}
+canvas.addEventListener('click', ()=>{ if(moved<6 && hovered) openPanel(hovered); });
+
+// ---------- UI : hotbar + panneau ----------
+const hotbar = document.getElementById('hotbar');
+const overlay = document.getElementById('overlay');
+const ORDER = ['about','projects','skills','xp','contact'];
+ORDER.forEach(key=>{
+  const s = SECTIONS[key];
+  const slot = document.createElement('div');
+  slot.className='slot'; slot.dataset.key=key;
+  slot.innerHTML = `
+    <svg class="cube" viewBox="0 0 32 32">
+      <polygon points="16,2 30,9 16,16 2,9" fill="${s.icon.top}"/>
+      <polygon points="2,9 16,16 16,30 2,23" fill="${s.icon.side}"/>
+      <polygon points="30,9 16,16 16,30 30,23" fill="${shade(s.icon.side,-25)}"/>
+    </svg>
+    <span class="label">${s.title}</span>`;
+  slot.addEventListener('click', ()=>openPanel(key));
+  hotbar.appendChild(slot);
+});
+function shade(hex,amt){
+  const n=parseInt(hex.slice(1),16);
+  const f=v=>Math.max(0,Math.min(255,v+amt));
+  return '#'+((f(n>>16)<<16)|(f((n>>8)&255)<<8)|f(n&255)).toString(16).padStart(6,'0');
+}
+function openPanel(key){
+  const s = SECTIONS[key];
+  document.getElementById('panelTitle').textContent = s.title;
+  document.getElementById('panelSub').textContent = s.sub;
+  document.getElementById('panelBody').innerHTML = s.html;
+  overlay.classList.add('open');
+  document.querySelectorAll('.slot').forEach(el=>el.classList.toggle('active', el.dataset.key===key));
+}
+function closePanel(){
+  overlay.classList.remove('open');
+  document.querySelectorAll('.slot').forEach(el=>el.classList.remove('active'));
+}
+document.getElementById('closeBtn').addEventListener('click', closePanel);
+overlay.addEventListener('click', e=>{ if(e.target===overlay) closePanel(); });
+addEventListener('keydown', e=>{ if(e.key==='Escape') closePanel(); });
+
+// ---------- Boucle ----------
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let t=0;
+function loop(){
+  requestAnimationFrame(loop);
+  t += .016; idle += .016;
+  if(!reduced){
+    if(idle>3 && !overlay.classList.contains('open')) theta += .0012; // auto-rotation douce
+    island.position.y = Math.sin(t*.6)*.15; // l'île respire
+    clouds.forEach(c=>{ c.position.x += c.userData.v; if(c.position.x>70) c.position.x=-70; });
+    floaters.forEach(f=>{
+      f.position.y = f.userData.y0 + Math.sin(t*.8+f.userData.ph)*.5;
+      f.rotation.y += f.userData.rs;
+    });
+    if(portalMesh) portalMesh.material.opacity = .75 + Math.sin(t*3)*.12;
+  }
+  updateCam();
+  pick();
+  renderer.render(scene, camera);
+}
+function resize(){
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize(); updateCam(); loop();
+</script>
+</body>
+</html>
